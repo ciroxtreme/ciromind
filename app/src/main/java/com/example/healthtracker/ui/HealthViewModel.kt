@@ -373,9 +373,9 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteHabit(item: HabitEntity) = viewModelScope.launch { repository.deleteHabit(item) }
 
     // --- EXPORT & RESTORE ---
-    suspend fun getExportCsv(): String {
+    suspend fun getExportCsv(timeRange: com.example.healthtracker.analytics.TimeRangeFilter? = null): String {
         val s = uiState.value
-        return AnalyticsEngine.exportEntriesToCsv(s.entries, s.interventions, s.symptoms, s.activities)
+        return AnalyticsEngine.exportEntriesToCsv(s.entries, s.interventions, s.symptoms, s.activities, timeRange)
     }
 
     suspend fun getBackupJson(): String {

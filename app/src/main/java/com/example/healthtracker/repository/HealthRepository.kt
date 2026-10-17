@@ -180,8 +180,8 @@ class HealthRepository(private val dao: HealthDao) {
 
             // 1. Interventions Master
             val intervArray = findJsonArray(root, "interventions", "intervention", "intervensi")
-            if (intervArray != null && intervArray.length() > 0) {
-                dao.clearAllInterventions()
+            val parsedInterventions = if (intervArray != null && intervArray.length() > 0) {
+                val list = mutableListOf<InterventionEntity>()
                 for (i in 0 until intervArray.length()) {
                     val obj = intervArray.optJSONObject(i) ?: continue
                     val id = obj.optLong("id", 0L)
@@ -193,22 +193,24 @@ class HealthRepository(private val dao: HealthDao) {
                         ?: existingInterventions[id]?.description
                         ?: ""
 
-                    val item = InterventionEntity(
-                        id = id,
-                        name = name,
-                        defaultDose = dose,
-                        category = cat,
-                        iconName = icon,
-                        description = desc
+                    list.add(
+                        InterventionEntity(
+                            id = id,
+                            name = name,
+                            defaultDose = dose,
+                            category = cat,
+                            iconName = icon,
+                            description = desc
+                        )
                     )
-                    dao.insertIntervention(item)
                 }
-            }
+                list
+            } else null
 
             // 2. Symptoms Master
             val sympArray = findJsonArray(root, "symptoms", "symptom", "gejala")
-            if (sympArray != null && sympArray.length() > 0) {
-                dao.clearAllSymptoms()
+            val parsedSymptoms = if (sympArray != null && sympArray.length() > 0) {
+                val list = mutableListOf<SymptomEntity>()
                 for (i in 0 until sympArray.length()) {
                     val obj = sympArray.optJSONObject(i) ?: continue
                     val id = obj.optLong("id", 0L)
@@ -219,21 +221,23 @@ class HealthRepository(private val dao: HealthDao) {
                         ?: existingSymptoms[id]?.description
                         ?: ""
 
-                    val item = SymptomEntity(
-                        id = id,
-                        name = name,
-                        iconName = icon,
-                        defaultBodyPart = bodyPart,
-                        description = desc
+                    list.add(
+                        SymptomEntity(
+                            id = id,
+                            name = name,
+                            iconName = icon,
+                            defaultBodyPart = bodyPart,
+                            description = desc
+                        )
                     )
-                    dao.insertSymptom(item)
                 }
-            }
+                list
+            } else null
 
             // 3. Activities Master
             val actArray = findJsonArray(root, "activities", "activity", "aktivitas", "aktifitas")
-            if (actArray != null && actArray.length() > 0) {
-                dao.clearAllActivities()
+            val parsedActivities = if (actArray != null && actArray.length() > 0) {
+                val list = mutableListOf<ActivityEntity>()
                 for (i in 0 until actArray.length()) {
                     val obj = actArray.optJSONObject(i) ?: continue
                     val id = obj.optLong("id", 0L)
@@ -244,21 +248,23 @@ class HealthRepository(private val dao: HealthDao) {
                         ?: existingActivities[id]?.description
                         ?: ""
 
-                    val item = ActivityEntity(
-                        id = id,
-                        name = name,
-                        iconName = icon,
-                        category = cat,
-                        description = desc
+                    list.add(
+                        ActivityEntity(
+                            id = id,
+                            name = name,
+                            iconName = icon,
+                            category = cat,
+                            description = desc
+                        )
                     )
-                    dao.insertActivity(item)
                 }
-            }
+                list
+            } else null
 
             // 4. Habits Master
             val habitsArray = findJsonArray(root, "habits", "habit", "kebiasaan")
-            if (habitsArray != null && habitsArray.length() > 0) {
-                dao.clearAllHabits()
+            val parsedHabits = if (habitsArray != null && habitsArray.length() > 0) {
+                val list = mutableListOf<HabitEntity>()
                 for (i in 0 until habitsArray.length()) {
                     val obj = habitsArray.optJSONObject(i) ?: continue
                     val id = obj.optLong("id", 0L)
@@ -269,21 +275,23 @@ class HealthRepository(private val dao: HealthDao) {
                         ?: existingHabits[id]?.description
                         ?: ""
 
-                    val habit = HabitEntity(
-                        id = id,
-                        name = name,
-                        iconEmoji = emoji,
-                        targetDaysPerWeek = target,
-                        description = desc
+                    list.add(
+                        HabitEntity(
+                            id = id,
+                            name = name,
+                            iconEmoji = emoji,
+                            targetDaysPerWeek = target,
+                            description = desc
+                        )
                     )
-                    dao.insertHabit(habit)
                 }
-            }
+                list
+            } else null
 
             // 5. Entries (Timeline)
             val entriesArray = findJsonArray(root, "entries", "entry", "timeline", "logs", "riwayat")
-            if (entriesArray != null && entriesArray.length() > 0) {
-                dao.clearAllEntries()
+            val parsedEntries = if (entriesArray != null && entriesArray.length() > 0) {
+                val list = mutableListOf<HealthEntryEntity>()
                 for (i in 0 until entriesArray.length()) {
                     val obj = entriesArray.optJSONObject(i) ?: continue
                     val id = obj.optLong("id", 0L)
@@ -345,32 +353,43 @@ class HealthRepository(private val dao: HealthDao) {
                     val painDelta = if (obj.has("painDelta") && !obj.isNull("painDelta")) obj.getInt("painDelta") else null
                     val reactionTime = if (obj.has("reactionTimeMinutes") && !obj.isNull("reactionTimeMinutes")) obj.getInt("reactionTimeMinutes") else null
 
-                    val entry = HealthEntryEntity(
-                        id = id,
-                        occurrenceTime = occTime,
-                        createdAt = createdAt,
-                        symptomId = sId,
-                        symptomIdsJson = sIdsJson,
-                        symptomSeveritiesJson = sSevsJson,
-                        symptomSeverity = sSev,
-                        symptomNotes = optStringTrim(obj, "symptomNotes", "catatanGejala"),
-                        interventionIdsJson = intervIdsJson,
-                        interventionNotes = optStringTrim(obj, "interventionNotes", "catatanIntervensi"),
-                        activityIdsJson = actIdsJson,
-                        activityNotes = optStringTrim(obj, "activityNotes", "catatanAktivitas"),
-                        habitIdsJson = habitIdsJson,
-                        moodScore = moodScore,
-                        moodNotes = optStringTrim(obj, "moodNotes", "catatanMood"),
-                        isEvaluationPhase = isEval,
-                        targetEntryId = targetEntryId,
-                        finalSeverity = finalSeverity,
-                        painDelta = painDelta,
-                        reactionTimeMinutes = reactionTime,
-                        effectNotes = optStringTrim(obj, "effectNotes", "catatanEfek", "catatanEvaluasi")
+                    list.add(
+                        HealthEntryEntity(
+                            id = id,
+                            occurrenceTime = occTime,
+                            createdAt = createdAt,
+                            symptomId = sId,
+                            symptomIdsJson = sIdsJson,
+                            symptomSeveritiesJson = sSevsJson,
+                            symptomSeverity = sSev,
+                            symptomNotes = optStringTrim(obj, "symptomNotes", "catatanGejala"),
+                            interventionIdsJson = intervIdsJson,
+                            interventionNotes = optStringTrim(obj, "interventionNotes", "catatanIntervensi"),
+                            activityIdsJson = actIdsJson,
+                            activityNotes = optStringTrim(obj, "activityNotes", "catatanAktivitas"),
+                            habitIdsJson = habitIdsJson,
+                            moodScore = moodScore,
+                            moodNotes = optStringTrim(obj, "moodNotes", "catatanMood"),
+                            isEvaluationPhase = isEval,
+                            targetEntryId = targetEntryId,
+                            finalSeverity = finalSeverity,
+                            painDelta = painDelta,
+                            reactionTimeMinutes = reactionTime,
+                            effectNotes = optStringTrim(obj, "effectNotes", "catatanEfek", "catatanEvaluasi")
+                        )
                     )
-                    dao.insertEntry(entry)
                 }
-            }
+                list
+            } else null
+
+            // Perform atomic restore in single transaction to prevent partial data loss
+            dao.restoreAllData(
+                interventions = parsedInterventions,
+                symptoms = parsedSymptoms,
+                activities = parsedActivities,
+                habits = parsedHabits,
+                entries = parsedEntries
+            )
             true
         } catch (e: Exception) {
             e.printStackTrace()

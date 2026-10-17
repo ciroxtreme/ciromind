@@ -44,6 +44,7 @@ enum class AppDestination(val label: String, val icon: String) {
 fun MainScreen(
     viewModel: HealthViewModel,
     initialAction: String? = null,
+    onActionConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -58,6 +59,15 @@ fun MainScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showApkExportDialog by remember { mutableStateOf(false) }
     var apkExtractedPath by remember { mutableStateOf<String?>(null) }
+
+    // Reactively respond to widget shortcuts when app is already open
+    LaunchedEffect(initialAction) {
+        if (initialAction == "ACTION_ADD_ENTRY") {
+            isAddingEntry = true
+            entryForFullEdit = null
+            onActionConsumed()
+        }
+    }
 
     // Status message snackbar
     LaunchedEffect(uiState.statusMessage) {

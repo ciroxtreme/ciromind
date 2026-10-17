@@ -126,4 +126,36 @@ interface HealthDao {
 
     @Query("DELETE FROM health_entries")
     suspend fun clearAllEntries()
+
+    @Transaction
+    suspend fun restoreAllData(
+        interventions: List<InterventionEntity>?,
+        symptoms: List<SymptomEntity>?,
+        activities: List<ActivityEntity>?,
+        habits: List<HabitEntity>?,
+        entries: List<HealthEntryEntity>?
+    ) {
+        if (interventions != null) {
+            clearAllInterventions()
+            insertInterventions(interventions)
+        }
+        if (symptoms != null) {
+            clearAllSymptoms()
+            insertSymptoms(symptoms)
+        }
+        if (activities != null) {
+            clearAllActivities()
+            insertActivities(activities)
+        }
+        if (habits != null) {
+            clearAllHabits()
+            insertHabits(habits)
+        }
+        if (entries != null) {
+            clearAllEntries()
+            for (e in entries) {
+                insertEntry(e)
+            }
+        }
+    }
 }

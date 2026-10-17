@@ -16,9 +16,15 @@ import com.example.healthtracker.ui.HealthViewModel
 import com.example.healthtracker.ui.MainScreen
 import com.example.ui.theme.HealthTrackerTheme
 
+import android.content.Intent
+import androidx.compose.runtime.mutableStateOf
+
 class MainActivity : ComponentActivity() {
+    private val appAction = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appAction.value = intent?.action
         enableEdgeToEdge()
         setContent {
             val viewModel: HealthViewModel = viewModel()
@@ -37,10 +43,17 @@ class MainActivity : ComponentActivity() {
                 ) {
                     MainScreen(
                         viewModel = viewModel,
-                        initialAction = intent?.action
+                        initialAction = appAction.value,
+                        onActionConsumed = { appAction.value = null }
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        appAction.value = intent.action
     }
 }

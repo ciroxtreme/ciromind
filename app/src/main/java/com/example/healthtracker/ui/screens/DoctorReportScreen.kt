@@ -117,10 +117,10 @@ fun DoctorReportScreen(
                         Button(
                             onClick = {
                                 coroutineScope.launch {
-                                    val csv = viewModel.getExportCsv()
+                                    val csv = viewModel.getExportCsv(selectedFilter)
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(ClipData.newPlainText("HealthTracker CSV", csv))
-                                    viewModel.showStatus("Data riwayat CSV berhasil disalin ke clipboard.")
+                                    viewModel.showStatus("Data riwayat CSV (${selectedFilter.label}) berhasil disalin ke clipboard.")
                                 }
                             },
                             modifier = Modifier.weight(1f).testTag("btn_export_csv"),

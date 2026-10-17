@@ -725,12 +725,15 @@ object AnalyticsEngine {
         val filterStart = timeRange.days?.let { now - (it * 24 * 3600 * 1000L) } ?: 0L
         val periodEntries = allEntries.filter { it.occurrenceTime >= filterStart }
 
-        // Top symptoms
+        // Top symptoms (supports single symptomId & multi-symptom symptomIdsJson)
         val symptomCounts = mutableMapOf<String, Int>()
         for (e in periodEntries) {
-            val sId = e.symptomId ?: continue
-            val name = sympMap[sId]?.name ?: "Gejala #$sId"
-            symptomCounts[name] = (symptomCounts[name] ?: 0) + 1
+            val sIds = parseIdList(e.symptomIdsJson).toMutableSet()
+            e.symptomId?.let { sIds.add(it) }
+            for (sId in sIds) {
+                val name = sympMap[sId]?.name ?: "Gejala #$sId"
+                symptomCounts[name] = (symptomCounts[name] ?: 0) + 1
+            }
         }
         val topSymptoms = symptomCounts.toList().sortedByDescending { it.second }.take(5)
 
@@ -768,21 +771,35 @@ object AnalyticsEngine {
         entries: List<HealthEntryEntity>,
         interventions: List<InterventionEntity>,
         symptoms: List<SymptomEntity>,
-        activities: List<ActivityEntity>
+        activities: List<ActivityEntity>,
+        timeRange: TimeRangeFilter? = null
     ): String {
         val intervMap = interventions.associateBy { it.id }
         val sympMap = symptoms.associateBy { it.id }
         val actMap = activities.associateBy { it.id }
+
+        val filteredEntries = if (timeRange != null && timeRange.days != null) {
+            val cutoff = System.currentTimeMillis() - (timeRange.days * 24 * 3600 * 1000L)
+            entries.filter { it.occurrenceTime >= cutoff }
+        } else {
+            entries
+        }
 
         val sb = StringBuilder()
         sb.append("ID,Waktu_Kejadian,Fase,Gejala,Keparahan_Awal,Keparahan_Akhir,Delta_Nyeri,Intervensi,Aktivitas,Skor_Mental,Catatan\n")
 
         val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
 
-        for (e in entries.sortedByDescending { it.occurrenceTime }) {
+        for (e in filteredEntries.sortedByDescending { it.occurrenceTime }) {
             val dateStr = sdf.format(java.util.Date(e.occurrenceTime))
             val phaseStr = if (e.isEvaluationPhase) "Evaluasi Respon" else "Akut/Pencatatan"
-            val sympName = e.symptomId?.let { sympMap[it]?.name } ?: ""
+
+            val sIds = parseIdList(e.symptomIdsJson).toMutableSet()
+            e.symptomId?.let { sIds.add(it) }
+            val sympNames = sIds.mapNotNull { sympMap[it]?.name }.ifEmpty {
+                listOfNotNull(e.symptomId?.let { sympMap[it]?.name })
+            }.joinToString(" + ")
+
             val initSev = e.symptomSeverity?.toString() ?: ""
             val finSev = e.finalSeverity?.toString() ?: ""
             val delta = e.painDelta?.toString() ?: ""
@@ -790,9 +807,14 @@ object AnalyticsEngine {
             val intervNames = parseIdList(e.interventionIdsJson).mapNotNull { intervMap[it]?.name }.joinToString(" + ")
             val actNames = parseIdList(e.activityIdsJson).mapNotNull { actMap[it]?.name }.joinToString(" + ")
             val mood = e.moodScore?.toString() ?: ""
-            val note = (e.symptomNotes ?: e.effectNotes ?: e.activityNotes ?: e.moodNotes ?: "").replace(",", ";")
+            val rawNote = e.symptomNotes ?: e.effectNotes ?: e.activityNotes ?: e.moodNotes ?: ""
+            val escapedNote = rawNote.replace("\"", "\"\"").replace("\n", " ")
 
-            sb.append("${e.id},\"$dateStr\",\"$phaseStr\",\"$sympName\",$initSev,$finSev,$delta,\"$intervNames\",\"$actNames\",$mood,\"$note\"\n")
+            val escapedSymp = sympNames.replace("\"", "\"\"")
+            val escapedInterv = intervNames.replace("\"", "\"\"")
+            val escapedAct = actNames.replace("\"", "\"\"")
+
+            sb.append("${e.id},\"$dateStr\",\"$phaseStr\",\"$escapedSymp\",$initSev,$finSev,$delta,\"$escapedInterv\",\"$escapedAct\",$mood,\"$escapedNote\"\n")
         }
 
         return sb.toString()
