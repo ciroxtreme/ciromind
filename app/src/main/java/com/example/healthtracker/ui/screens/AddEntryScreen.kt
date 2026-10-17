@@ -55,7 +55,10 @@ fun AddEntryScreen(
 
     // Determine initial mode: 0 for Rutinitas, 1 for Pemicu
     val isEditMode = entryToEdit != null
-    val isRoutineEdit = isEditMode && entryToEdit!!.symptomId == null && (entryToEdit.symptomSeverity == null || entryToEdit.symptomSeverity == 0) && entryToEdit.interventionIdsJson == "[]"
+    val hasSymptomsOrMeds = entryToEdit?.let {
+        it.symptomId != null || AnalyticsEngine.parseIdList(it.symptomIdsJson).isNotEmpty() || (it.interventionIdsJson != "[]" && it.interventionIdsJson.isNotBlank())
+    } ?: false
+    val isRoutineEdit = isEditMode && !hasSymptomsOrMeds
 
     var selectedTabMode by remember { mutableStateOf(if (isRoutineEdit) 0 else 1) } // 0: Rutinitas, 1: Pemicu
 
@@ -126,12 +129,16 @@ fun AddEntryScreen(
     var showQuickAddActivity by remember { mutableStateOf(false) }
     var showQuickAddHabit by remember { mutableStateOf(false) }
 
+    val pendingCancelledHabitIds = remember { mutableStateListOf<Long>() }
+
     // Time Slot Shortcut Helper for Rutinitas
     fun applyTimeSlotShortcut(startHour: Int, endHour: Int, label: String, headerText: String) {
         val cal = Calendar.getInstance().apply { timeInMillis = occurrenceTimestamp }
-        val targetHour = (startHour + endHour) / 2
+        val targetHour = ((startHour + endHour) / 2).coerceIn(0, 23)
         cal.set(Calendar.HOUR_OF_DAY, targetHour)
         cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
         occurrenceTimestamp = cal.timeInMillis
 
         // Prepend header to notes if not already present
@@ -201,6 +208,9 @@ fun AddEntryScreen(
                                         moodScore = selectedMoodScore,
                                         moodNotes = moodNotes.ifBlank { null }
                                     )
+                                }
+                                pendingCancelledHabitIds.forEach { habitId ->
+                                    viewModel.cancelHabitForDay(habitId, occurrenceTimestamp)
                                 }
                                 onNavigateBack()
                             } else {
@@ -379,7 +389,7 @@ fun AddEntryScreen(
                                 Triple("🌅 Pagi", "Jam 6 - 8 Pagi:", 6 to 8),
                                 Triple("☀️ Siang", "Jam 9 - 12 Siang:", 9 to 12),
                                 Triple("⛅ Sore", "Jam 12 - 5 Sore:", 12 to 17),
-                                Triple("🌙 Malam", "Jam 6 - 12 Malam:", 18 to 24)
+                                Triple("🌙 Malam", "Jam 6 - 11 Malam:", 18 to 23)
                             )
 
                             timeSlots.forEach { (title, header, range) ->
@@ -404,7 +414,7 @@ fun AddEntryScreen(
                                             color = colors.textPrimary
                                         )
                                         Text(
-                                            text = "${range.first}-${if (range.second == 24) 12 else range.second}",
+                                            text = "${range.first}-${range.second}",
                                             fontSize = 9.5.sp,
                                             color = colors.textSecondary
                                         )
@@ -647,7 +657,7 @@ fun AddEntryScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 for (habit in uiState.habits) {
-                                    val isCompletedEarlier = habitsCompletedTodayElsewhere.contains(habit.id)
+                                    val isCompletedEarlier = habitsCompletedTodayElsewhere.contains(habit.id) && !pendingCancelledHabitIds.contains(habit.id)
                                     val isSelectedInEntry = selectedHabitIds.contains(habit.id)
                                     val isHabitActive = isSelectedInEntry || isCompletedEarlier
 
@@ -655,8 +665,10 @@ fun AddEntryScreen(
                                         selected = isHabitActive,
                                         onClick = {
                                             if (isCompletedEarlier) {
-                                                viewModel.cancelHabitForDay(habit.id, occurrenceTimestamp)
+                                                pendingCancelledHabitIds.add(habit.id)
                                                 selectedHabitIds.remove(habit.id)
+                                            } else if (pendingCancelledHabitIds.contains(habit.id)) {
+                                                pendingCancelledHabitIds.remove(habit.id)
                                             } else {
                                                 if (isSelectedInEntry) selectedHabitIds.remove(habit.id)
                                                 else selectedHabitIds.add(habit.id)
