@@ -551,6 +551,7 @@ fun calculateActivityComparisons(
         val currMatching = currentEntries.filter { entry ->
             act.id in (entryActivityIds[entry.id] ?: emptySet())
         }
+        val totalCount = currMatching.size
         val safeCount = currMatching.count { entry ->
             val sIds = AnalyticsEngine.parseIdList(entry.symptomIdsJson)
             val hasNoSymptoms = entry.symptomId == null && sIds.isEmpty()
