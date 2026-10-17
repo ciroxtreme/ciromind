@@ -551,16 +551,27 @@ fun calculateActivityComparisons(
         val currMatching = currentEntries.filter { entry ->
             act.id in (entryActivityIds[entry.id] ?: emptySet())
         }
-        val totalCount = currMatching.size
-        val safeCount = currMatching.count { it.symptomId == null || (it.symptomSeverity ?: 0) == 0 }
+        val safeCount = currMatching.count { entry ->
+            val sIds = AnalyticsEngine.parseIdList(entry.symptomIdsJson)
+            val hasNoSymptoms = entry.symptomId == null && sIds.isEmpty()
+            hasNoSymptoms || (entry.symptomSeverity ?: 0) == 0
+        }
         val safePercentage = if (totalCount > 0) ((safeCount.toDouble() / totalCount) * 100).toInt() else 0
 
-        // Symptom breakdowns
-        val symptomGroups = currMatching.filter { it.symptomId != null && (it.symptomSeverity ?: 0) > 0 }
-            .groupBy { it.symptomId!! }
+        // Symptom breakdowns (support both single symptom and multi-symptom lists)
+        val symptomOccurrenceMap = mutableMapOf<Long, Int>()
+        currMatching.forEach { entry ->
+            val sev = entry.symptomSeverity ?: 0
+            if (sev > 0) {
+                val sIds = AnalyticsEngine.parseIdList(entry.symptomIdsJson).toMutableSet()
+                entry.symptomId?.let { sIds.add(it) }
+                sIds.forEach { sId ->
+                    symptomOccurrenceMap[sId] = (symptomOccurrenceMap[sId] ?: 0) + 1
+                }
+            }
+        }
 
-        val breakdowns = symptomGroups.entries.mapIndexed { index, (sId, list) ->
-            val count = list.size
+        val breakdowns = symptomOccurrenceMap.entries.mapIndexed { index, (sId, count) ->
             val pct = if (totalCount > 0) ((count.toDouble() / totalCount) * 100).toInt() else 0
             ActivitySymptomBreakdown(
                 symptomId = sId,
@@ -576,7 +587,11 @@ fun calculateActivityComparisons(
             act.id in (entryActivityIds[entry.id] ?: emptySet())
         }
         val prevTotalCount = prevMatching.size
-        val prevSafeCount = prevMatching.count { it.symptomId == null || (it.symptomSeverity ?: 0) == 0 }
+        val prevSafeCount = prevMatching.count { entry ->
+            val sIds = AnalyticsEngine.parseIdList(entry.symptomIdsJson)
+            val hasNoSymptoms = entry.symptomId == null && sIds.isEmpty()
+            hasNoSymptoms || (entry.symptomSeverity ?: 0) == 0
+        }
         val prevSafePercentage = if (prevTotalCount > 0) ((prevSafeCount.toDouble() / prevTotalCount) * 100).toInt() else 0
 
         val delta = if (totalCount > 0 && prevTotalCount > 0) safePercentage - prevSafePercentage else 0

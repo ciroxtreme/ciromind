@@ -566,7 +566,9 @@ object AnalyticsEngine {
 
                         // Strict biological window: must be strictly > 0 and <= 24 hours
                         if (diffMs in 1..maxBioWindowMs) {
-                            if (nextEntry.symptomId == symptom.id && !nextEntry.isEvaluationPhase) {
+                            val nextSymptomIds = AnalyticsEngine.parseIdList(nextEntry.symptomIdsJson).toSet()
+                            val matchesSymptom = nextEntry.symptomId == symptom.id || symptom.id in nextSymptomIds
+                            if (matchesSymptom && !nextEntry.isEvaluationPhase) {
                                 triggeredCountInPeriod++
                                 lagMinutesList.add((diffMs / (60 * 1000L)).toInt())
                                 foundFirstOnset = true
@@ -645,7 +647,7 @@ object AnalyticsEngine {
                 val pain = e.symptomSeverity ?: e.finalSeverity ?: continue
                 painScores.add(pain)
                 when {
-                    pain in 1..3 -> mild++
+                    pain in 0..3 -> mild++ // Skala 0 (Bebas Nyeri) dan 1-3 masuk kategori Ringan/Aman
                     pain in 4..6 -> moderate++
                     pain in 7..10 -> severe++
                 }
@@ -682,9 +684,11 @@ object AnalyticsEngine {
             (highCapacityPainList.average() * 10).roundToInt() / 10.0
         } else 0.0
 
-        val sensitivityIncrease = if (highAvg > 0.0 && lowAvg >= highAvg) {
-            (((lowAvg - highAvg) / highAvg) * 100).roundToInt()
-        } else 0
+        val sensitivityIncrease = when {
+            highAvg > 0.0 && lowAvg >= highAvg -> (((lowAvg - highAvg) / highAvg) * 100).roundToInt()
+            highAvg == 0.0 && lowAvg > 0.0 -> ((lowAvg / 10.0) * 100).roundToInt() // Saat tenang 0 nyeri, lonjakan dihitung dari skala 10
+            else -> 0
+        }
 
         val insight = when {
             sensitivityIncrease >= 40 ->
