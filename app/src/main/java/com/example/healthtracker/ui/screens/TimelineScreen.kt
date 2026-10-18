@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 fun TimelineScreen(
     uiState: HealthUiState,
     viewModel: HealthViewModel,
-    onNavigateToAdd: () -> Unit,
+    onNavigateToAdd: (Int) -> Unit = {},
     onEditAcuteClick: (HealthEntryEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -65,6 +65,7 @@ fun TimelineScreen(
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
+    var isFabExpanded by remember { mutableStateOf(false) }
     var entryToEvaluate by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var evalEntryToEdit by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var entryForFollowUp by remember { mutableStateOf<HealthEntryEntity?>(null) }
@@ -184,22 +185,113 @@ fun TimelineScreen(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNavigateToAdd,
-                icon = { Icon(Icons.Default.Add, contentDescription = "Tambah Entri") },
-                text = { Text("Catat Entri", fontWeight = FontWeight.Bold) },
-                containerColor = colors.pillActiveBg,
-                contentColor = colors.pillActiveText,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.testTag("fab_add_entry")
-            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(bottom = 8.dp)
+            ) {
+                AnimatedVisibility(
+                    visible = isFabExpanded,
+                    enter = fadeIn(animationSpec = tween(150)) + slideInVertically(
+                        animationSpec = tween(150),
+                        initialOffsetY = { it / 2 }
+                    ) + expandVertically(animationSpec = tween(150)),
+                    exit = fadeOut(animationSpec = tween(100)) + slideOutVertically(
+                        animationSpec = tween(100),
+                        targetOffsetY = { it / 2 }
+                    ) + shrinkVertically(animationSpec = tween(100))
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Pilihan 1: Rutinitas Harian
+                        Surface(
+                            onClick = {
+                                isFabExpanded = false
+                                onNavigateToAdd(0)
+                            },
+                            shape = RoundedCornerShape(24.dp),
+                            color = colors.cardBackground,
+                            border = BorderStroke(1.dp, colors.cardBorder),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.testTag("fab_option_routine")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                            ) {
+                                Text(text = "🌿", fontSize = 16.sp)
+                                Text(
+                                    text = "Rutinitas Harian",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = colors.textPrimary
+                                )
+                            }
+                        }
+
+                        // Pilihan 2: Pemicu Gejala
+                        Surface(
+                            onClick = {
+                                isFabExpanded = false
+                                onNavigateToAdd(1)
+                            },
+                            shape = RoundedCornerShape(24.dp),
+                            color = colors.cardBackground,
+                            border = BorderStroke(1.dp, colors.cardBorder),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.testTag("fab_option_trigger")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                            ) {
+                                Text(text = "⚡", fontSize = 16.sp)
+                                Text(
+                                    text = "Pemicu Gejala",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = colors.textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Tombol Utama: Catat Entri / Tutup
+                ExtendedFloatingActionButton(
+                    onClick = { isFabExpanded = !isFabExpanded },
+                    icon = {
+                        Icon(
+                            imageVector = if (isFabExpanded) Icons.Default.Close else Icons.Default.Add,
+                            contentDescription = if (isFabExpanded) "Tutup Pilihan" else "Catat Entri"
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = if (isFabExpanded) "Tutup" else "Catat Entri",
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    containerColor = if (isFabExpanded) colors.cardBackground else colors.pillActiveBg,
+                    contentColor = if (isFabExpanded) colors.textPrimary else colors.pillActiveText,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.testTag("fab_add_entry")
+                )
+            }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = padding.calculateBottomPadding())
         ) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
             // Header stats bar with Click-to-Search / Filter (Request 1)
             TimelineHeaderStats(
                 totalCount = uiState.entries.size,
@@ -597,7 +689,7 @@ fun TimelineScreen(
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
-                                    onClick = onNavigateToAdd,
+                                    onClick = { isFabExpanded = true },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.pillActiveBg,
                                         contentColor = colors.pillActiveText
@@ -743,6 +835,19 @@ fun TimelineScreen(
                         )
                     }
                 }
+            }
+            if (isFabExpanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null
+                        ) {
+                            isFabExpanded = false
+                        }
+                )
             }
         }
     }

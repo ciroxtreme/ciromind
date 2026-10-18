@@ -55,6 +55,7 @@ fun MainScreen(
     val context = LocalContext.current
     var currentDestination by remember { mutableStateOf(AppDestination.TIMELINE) }
     var isAddingEntry by remember { mutableStateOf(initialAction == "ACTION_ADD_ENTRY") }
+    var addEntryInitialMode by remember { mutableIntStateOf(1) }
     var entryForFullEdit by remember { mutableStateOf<HealthEntryEntity?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showApkExportDialog by remember { mutableStateOf(false) }
@@ -64,6 +65,7 @@ fun MainScreen(
     LaunchedEffect(initialAction) {
         if (initialAction == "ACTION_ADD_ENTRY") {
             isAddingEntry = true
+            addEntryInitialMode = 1
             entryForFullEdit = null
             onActionConsumed()
         }
@@ -98,6 +100,7 @@ fun MainScreen(
                 uiState = uiState,
                 viewModel = viewModel,
                 entryToEdit = entryForFullEdit,
+                initialTabMode = addEntryInitialMode,
                 onNavigateBack = {
                     isAddingEntry = false
                     entryForFullEdit = null
@@ -292,13 +295,19 @@ fun MainScreen(
                         AppDestination.TIMELINE -> TimelineScreen(
                             uiState = uiState,
                             viewModel = viewModel,
-                            onNavigateToAdd = { isAddingEntry = true },
+                            onNavigateToAdd = { mode ->
+                                addEntryInitialMode = mode
+                                isAddingEntry = true
+                            },
                             onEditAcuteClick = { entryForFullEdit = it }
                         )
                         AppDestination.CALENDAR -> CalendarOverviewScreen(
                             uiState = uiState,
                             viewModel = viewModel,
-                            onNavigateToAdd = { isAddingEntry = true }
+                            onNavigateToAdd = {
+                                addEntryInitialMode = 1
+                                isAddingEntry = true
+                            }
                         )
                         AppDestination.HABITS -> HabitAnalyticsScreen(
                             uiState = uiState,

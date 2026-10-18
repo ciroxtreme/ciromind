@@ -43,6 +43,7 @@ fun AddEntryScreen(
     viewModel: HealthViewModel,
     onNavigateBack: () -> Unit,
     entryToEdit: HealthEntryEntity? = null,
+    initialTabMode: Int = 1,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalHarmonizedColors.current
@@ -60,7 +61,7 @@ fun AddEntryScreen(
     } ?: false
     val isRoutineEdit = isEditMode && !hasSymptomsOrMeds
 
-    var selectedTabMode by remember { mutableStateOf(if (isRoutineEdit) 0 else 1) } // 0: Rutinitas, 1: Pemicu
+    var selectedTabMode by remember { mutableStateOf(if (isRoutineEdit) 0 else if (isEditMode) 1 else initialTabMode) } // 0: Rutinitas, 1: Pemicu
 
     // State for backdating
     var occurrenceTimestamp by remember { mutableStateOf(entryToEdit?.occurrenceTime ?: System.currentTimeMillis()) }
@@ -134,7 +135,7 @@ fun AddEntryScreen(
     // Time Slot Shortcut Helper for Rutinitas
     fun applyTimeSlotShortcut(startHour: Int, endHour: Int, label: String, headerText: String) {
         val cal = Calendar.getInstance().apply { timeInMillis = occurrenceTimestamp }
-        val targetHour = ((startHour + endHour) / 2).coerceIn(0, 23)
+        val targetHour = endHour.coerceIn(0, 23)
         cal.set(Calendar.HOUR_OF_DAY, targetHour)
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
@@ -158,16 +159,20 @@ fun AddEntryScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = if (isEditMode) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val icon = if (selectedTabMode == 0) "🌿" else "⚡"
+                        val titleText = if (isEditMode) {
                             if (selectedTabMode == 0) "Edit Rutinitas Harian" else "Edit Entri Pemicu"
                         } else {
                             if (selectedTabMode == 0) "Catat Rutinitas Harian" else "Catat Entri Pemicu"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        color = colors.textPrimary
-                    )
+                        }
+                        Text(
+                            text = "$icon $titleText",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = colors.textPrimary
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack, modifier = Modifier.testTag("nav_back_button")) {
@@ -295,73 +300,7 @@ fun AddEntryScreen(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. DUAL MODE SWITCHER: [🌿 Rutinitas Harian] vs [⚡ Pemicu Gejala]
-            Surface(
-                color = colors.pillInactiveBg,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Rutinitas Harian Tab
-                    Surface(
-                        color = if (selectedTabMode == 0) colors.cardBackground else Color.Transparent,
-                        shape = RoundedCornerShape(8.dp),
-                        shadowElevation = if (selectedTabMode == 0) 1.dp else 0.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { selectedTabMode = 0 }
-                            .testTag("tab_mode_routine")
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "🌿 ", fontSize = 13.sp)
-                                Text(
-                                    text = "Rutinitas Harian",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selectedTabMode == 0) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selectedTabMode == 0) colors.textPrimary else colors.textSecondary
-                                )
-                            }
-                        }
-                    }
-
-                    // Pemicu Gejala Tab
-                    Surface(
-                        color = if (selectedTabMode == 1) colors.cardBackground else Color.Transparent,
-                        shape = RoundedCornerShape(8.dp),
-                        shadowElevation = if (selectedTabMode == 1) 1.dp else 0.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { selectedTabMode = 1 }
-                            .testTag("tab_mode_trigger")
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "⚡ ", fontSize = 13.sp)
-                                Text(
-                                    text = "Pemicu Gejala",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selectedTabMode == 1) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selectedTabMode == 1) colors.textPrimary else colors.textSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. KHUSUS RUTINITAS HARIAN: MENU PINTASAN RENTANG WAKTU (PAGI, SIANG, SORE, MALAM)
+            // 1. KHUSUS RUTINITAS HARIAN: MENU PINTASAN RENTANG WAKTU (PAGI, SIANG, SORE, MALAM)
             if (selectedTabMode == 0) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
@@ -387,7 +326,7 @@ fun AddEntryScreen(
                         ) {
                             val timeSlots = listOf(
                                 Triple("🌅 Pagi", "Jam 6 - 8 Pagi:", 6 to 8),
-                                Triple("☀️ Siang", "Jam 9 - 12 Siang:", 9 to 12),
+                                Triple("☀️ Siang", "Jam 8 - 12 Siang:", 8 to 12),
                                 Triple("⛅ Sore", "Jam 12 - 5 Sore:", 12 to 17),
                                 Triple("🌙 Malam", "Jam 6 - 11 Malam:", 18 to 23)
                             )
@@ -414,7 +353,13 @@ fun AddEntryScreen(
                                             color = colors.textPrimary
                                         )
                                         Text(
-                                            text = "${range.first}-${range.second}",
+                                            text = when (range.first to range.second) {
+                                                6 to 8 -> "6 - 8"
+                                                8 to 12 -> "8 - 12"
+                                                12 to 17 -> "12 - 5"
+                                                18 to 23 -> "6 - 11"
+                                                else -> "${range.first}-${range.second}"
+                                            },
                                             fontSize = 9.5.sp,
                                             color = colors.textSecondary
                                         )
@@ -426,7 +371,7 @@ fun AddEntryScreen(
                 }
             }
 
-            // 3. WAKTU KEJADIAN (DATE & TIME PICKER)
+            // 2. WAKTU KEJADIAN (DATE & TIME PICKER)
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
                 border = BorderStroke(0.75.dp, colors.cardBorder),

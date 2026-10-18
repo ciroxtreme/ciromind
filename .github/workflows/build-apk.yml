@@ -26,11 +26,20 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Restore Persistent Keystore
+        env:
+          STORED_KEYSTORE: ${{ vars.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$STORED_KEYSTORE" ]; then
+            echo "Restoring persistent debug.keystore from repository variable..."
+            echo "$STORED_KEYSTORE" | base64 -d > debug.keystore
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace --info
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HealthTracker-Debug-APK
+          name: CiroMind-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
