@@ -588,6 +588,23 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+
+                    // Option 0: Backup Online Instan ke Telegram & Google Drive (Fitur Unggulan)
+                    Button(
+                        onClick = {
+                            viewModel.triggerCloudBackup(title = "Cadangan Manual (Tombol Online)", action = "manual", isManual = true)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0284C7),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth().testTag("btn_online_backup_instant")
+                    ) {
+                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Backup Online Instan", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+
                     // Option 1: Simpan berkas .ciro ke Folder via SAF
                     Button(
                         onClick = {

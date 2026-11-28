@@ -1,5 +1,7 @@
 package com.example.healthtracker.ui
 
+import com.example.healthtracker.sync.AutoBackupManager
+
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -376,6 +378,20 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun getExportCsv(timeRange: com.example.healthtracker.analytics.TimeRangeFilter? = null): String {
         val s = uiState.value
         return AnalyticsEngine.exportEntriesToCsv(s.entries, s.interventions, s.symptoms, s.activities, timeRange)
+    }
+
+
+    fun triggerCloudBackup(title: String = "Data CiroMind", action: String = "save", isManual: Boolean = false) {
+        viewModelScope.launch {
+            val json = repository.exportToJson(uiState.value.entries)
+            AutoBackupManager.triggerAutoBackup(
+                context = getApplication(),
+                jsonBackup = json,
+                itemTitle = title,
+                action = action,
+                isManual = isManual
+            )
+        }
     }
 
     suspend fun getBackupJson(): String {
